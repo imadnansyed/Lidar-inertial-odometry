@@ -12,7 +12,9 @@ struct ScanToMapConfig {
     std::size_t max_iterations = 20;
     std::size_t min_correspondences = 10;
 
-    double max_correspondence_distance = 1.0;
+    // Maximum correspondence distance in metres.
+    double max_correspondence_distance = 0.5;
+
     double translation_epsilon = 1e-4;
     double rotation_epsilon = 1e-4;
 };

@@ -37,3 +37,6 @@ third_party/
 .idea/
 .DS_Store
 Thumbs.db
+
+#files
+trajectory.txt
