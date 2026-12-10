@@ -122,7 +122,10 @@ int main()
     assert(!distorted_result.scan_inserted);
     assert(bounded_mapping.map().size() == first_scan.size());
 
-    const auto limited_result = bounded_mapping.processScan(second_scan);
+    // With the rotation known, one point-to-plane step can solve the translation.
+    const auto limited_result = bounded_mapping.processScan(
+        second_scan, true_R, Eigen::Vector3d::Zero()
+    );
     assert(limited_result.registration.success);
     assert(!limited_result.registration.converged);
     assert(limited_result.scan_inserted);

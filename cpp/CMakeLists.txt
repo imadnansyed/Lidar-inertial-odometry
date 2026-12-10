@@ -113,6 +113,7 @@ add_library(lio_core
     src/io/kitti_sequence.cpp
     src/io/ground_truth_reader.cpp
     src/io/kitti_dataset.cpp
+    src/io/imu_csv_reader.cpp
 
     src/preprocessing/range_filter.cpp
     src/preprocessing/invalid_point_filter.cpp
@@ -130,6 +131,7 @@ add_library(lio_core
 
     src/odometry/relative_pose.cpp
     src/odometry/pose_accumulator.cpp
+    src/odometry/imu_propagation.cpp
     src/odometry/trajectory.cpp
     src/odometry/trajectory_io.cpp
     src/odometry/trajectory_evaluator.cpp
@@ -161,6 +163,8 @@ add_executable(lo_app
 )
 target_link_libraries(lo_app PRIVATE lio_core)
 
+add_executable(imu_replay apps/run_imu.cpp)
+target_link_libraries(imu_replay PRIVATE lio_core)
 
 # ==================================================
 # 6. Testing
@@ -185,6 +189,7 @@ lio_add_test(test_types tests/test_types.cpp)
 lio_add_test(test_se3 tests/test_se3.cpp)
 lio_add_test(test_math tests/test_math.cpp)
 lio_add_test(test_state tests/test_state.cpp)
+lio_add_test(test_imu tests/test_imu.cpp)
 lio_add_test(test_config tests/test_config.cpp)
 
 lio_add_test(test_kittireader tests/test_kitti_reader.cpp)

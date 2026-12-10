@@ -18,7 +18,10 @@ int main()
     lio::LioConfig config;
 
     lio::PreprocessingPipeline preprocess(config);
+    
     lio::Trajectory trajectory;
+
+    // init local map with config
     lio::LocalMappingConfig mapping_config;
     mapping_config.registration.max_iterations = 60;
     mapping_config.registration.min_correspondences = 1000;
