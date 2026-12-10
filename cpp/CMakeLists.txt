@@ -112,13 +112,11 @@ add_library(lio_core
     src/io/timestamp_reader.cpp
     src/io/kitti_sequence.cpp
     src/io/ground_truth_reader.cpp
-    src/io/kitti_dataset.cpp
     src/io/imu_csv_reader.cpp
 
     src/preprocessing/range_filter.cpp
     src/preprocessing/invalid_point_filter.cpp
     src/preprocessing/voxel_filter.cpp
-    src/preprocessing/cloud_transform.cpp
     src/preprocessing/preprocessing_pipeline.cpp
 
     src/registration/nearest_neighbor.cpp
@@ -129,8 +127,6 @@ add_library(lio_core
     src/registration/icp_convergence.cpp
     src/registration/registration_evaluator.cpp
 
-    src/odometry/relative_pose.cpp
-    src/odometry/pose_accumulator.cpp
     src/odometry/imu_propagation.cpp
     src/odometry/trajectory.cpp
     src/odometry/trajectory_io.cpp
@@ -196,7 +192,6 @@ lio_add_test(test_kittireader tests/test_kitti_reader.cpp)
 lio_add_test(test_timestamp_reader tests/test_timestamp_reader.cpp)
 lio_add_test(test_kitti_sequence tests/test_kitti_sequence.cpp)
 lio_add_test(test_ground_truth_reader tests/test_ground_truth_reader.cpp)
-lio_add_test(test_dataset_interface tests/test_dataset_interface.cpp)
 
 lio_add_test(test_range_filter tests/test_range_filter.cpp)
 lio_add_test(test_invalid_point_filter tests/test_invalid_point_filter.cpp)
@@ -213,8 +208,6 @@ lio_add_test(test_icp_convergence tests/test_icp_convergence.cpp)
 lio_add_test(test_registration_evaluator tests/test_registration_evaluator.cpp)
 lio_add_test(test_kitti_registration tests/test_kitti_registration.cpp)
 
-lio_add_test(test_relative_pose tests/test_relative_pose.cpp)
-lio_add_test(test_pose_accumulator tests/test_pose_accumulator.cpp)
 lio_add_test(test_trajectory tests/test_trajectory.cpp)
 lio_add_test(test_trajectory_io tests/test_trajectory_io.cpp)
 lio_add_test(test_trajectory_evaluator tests/test_trajectory_evaluator.cpp)
