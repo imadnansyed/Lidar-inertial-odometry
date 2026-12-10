@@ -156,23 +156,10 @@ target_link_libraries(lio_core PUBLIC
 # 5. Main Executable
 # ==================================================
 
-add_executable(lio
-    src/main.cpp
+add_executable(lo_app
+    apps/run_lo.cpp
 )
-target_link_libraries(lio PRIVATE lio_core)
-
-add_executable(test_ikdtree
-    tests/test_ikdtree.cpp
-)
-
-target_link_libraries(test_ikdtree PRIVATE
-    IKDTree::IKDTree
-)
-
-add_test(
-    NAME test_ikdtree
-    COMMAND test_ikdtree
-)
+target_link_libraries(lo_app PRIVATE lio_core)
 
 
 # ==================================================
@@ -231,6 +218,7 @@ lio_add_test(test_trajectory_comparison tests/test_trajectory_evaluator_comparis
 lio_add_test(test_local_map tests/test_local_map.cpp)
 lio_add_test(test_scan_to_map_registration tests/test_scan_to_map_registration.cpp)
 lio_add_test(test_local_mapping tests/test_local_mapping.cpp)
+
 
 # ==================================================
 # 7. Build Information

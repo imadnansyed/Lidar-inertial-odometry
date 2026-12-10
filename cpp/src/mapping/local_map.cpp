@@ -273,7 +273,6 @@ std::vector<MapNeighbor> LocalMap::nearestKSearch(
 
     return neighbors;
 }
-
 const PointCloud& LocalMap::points() const
 {
     return points_;

@@ -2,6 +2,8 @@
 #include <fstream>
 #include <cassert>
 #include <filesystem>
+#include <stdexcept>
+#include <string>
 
 #include "../include/lio/io/kitti_sequence.hpp"
 
@@ -21,8 +23,8 @@ int main()
     {
         std::ofstream file(root / "times.txt");
 
-        file << "2011-09-26 13:02:45.000000000\n";
-        file << "2011-09-26 13:02:45.100000000\n";
+        file << "2011-09-26 13:02:45.000000001\n";
+        file << "2011-09-26 13:02:45.100000001\n";
     }
 
     // Create two dummy scans
@@ -54,6 +56,7 @@ int main()
     assert(sequence.size() == 2);
 
     assert(sequence.getScan(0).points.size() == 1);
+    assert(sequence.getScan(0).timestamp_ns == 1'317'042'165'000'000'001LL);
     assert(sequence.getScan(1).points.size() == 1);
 
     assert(
@@ -61,6 +64,35 @@ int main()
         sequence.getScan(0).timestamp_ns
         == 100000000LL
     );
+
+    // The flat scan layout used by lo_app also accepts elapsed seconds.
+    std::filesystem::rename(velodyne / "000000.bin", root / "000000.bin");
+    std::filesystem::rename(velodyne / "000001.bin", root / "000001.bin");
+    {
+        std::ofstream file(root / "times.txt");
+        file << "0.000000000\n0.104321987\n";
+    }
+    sequence.load();
+    assert(sequence.getScan(0).timestamp_ns == 0);
+    assert(sequence.getScan(1).timestamp_ns == 104'321'987);
+
+    {
+        std::ofstream file(root / "times.txt");
+        file << "0.1\n0.1\n";
+    }
+    bool rejected_non_increasing_timestamps = false;
+    try {
+        sequence.load();
+    } catch (const std::runtime_error& error) {
+        rejected_non_increasing_timestamps =
+            std::string(error.what()).find("strictly increasing") != std::string::npos;
+    }
+    assert(rejected_non_increasing_timestamps);
+
+    std::filesystem::remove(root / "times.txt");
+    sequence.load();
+    assert(sequence.getScan(0).timestamp_ns == 0);
+    assert(sequence.getScan(1).timestamp_ns == 100'000'000);
 
     std::filesystem::remove_all(root);
 

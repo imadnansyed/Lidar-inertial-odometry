@@ -103,6 +103,31 @@ int main()
 
     std::cout << "Scan-to-map registration passed\n";
 
+    config.registration.max_iterations = 1;
+    lio::LocalMapping strict_mapping(config);
+    strict_mapping.processScan(first_scan);
+    const auto strict_result = strict_mapping.processScan(second_scan);
+    assert(strict_result.registration.success);
+    assert(!strict_result.registration.converged);
+    assert(!strict_result.scan_inserted);
+
+    config.max_iteration_limit_rmse = 1e-5;
+    lio::LocalMapping bounded_mapping(config);
+    bounded_mapping.processScan(first_scan);
+
+    auto distorted_scan = second_scan;
+    distorted_scan.front().xyz.x() += 0.1;
+    const auto distorted_result = bounded_mapping.processScan(distorted_scan);
+    assert(distorted_result.registration.success);
+    assert(!distorted_result.scan_inserted);
+    assert(bounded_mapping.map().size() == first_scan.size());
+
+    const auto limited_result = bounded_mapping.processScan(second_scan);
+    assert(limited_result.registration.success);
+    assert(!limited_result.registration.converged);
+    assert(limited_result.scan_inserted);
+    assert((limited_result.t - true_t).norm() < 1e-5);
+
     std::cout << "Map insertion passed\n";
 
     std::cout << "Final map points: "

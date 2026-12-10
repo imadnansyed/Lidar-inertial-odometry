@@ -1,5 +1,6 @@
 #include "../include/lio/mapping/local_mapping.hpp"
 
+#include <cmath>
 #include <stdexcept>
 
 namespace lio {
@@ -8,8 +9,13 @@ LocalMapping::LocalMapping(
     const LocalMappingConfig& config
 )
     : map_(config.map),
-      registration_(map_, config.registration)
+      registration_(map_, config.registration),
+      max_iteration_limit_rmse_(config.max_iteration_limit_rmse)
 {
+    if (max_iteration_limit_rmse_ &&
+        (!std::isfinite(*max_iteration_limit_rmse_) || *max_iteration_limit_rmse_ <= 0.0)) {
+        throw std::invalid_argument("Maximum iteration-limit RMSE must be finite and positive");
+    }
 }
 
 LocalMappingResult LocalMapping::processScan(
@@ -56,9 +62,10 @@ LocalMappingResult LocalMapping::processScan(
     result.R = result.registration.R;
     result.t = result.registration.t;
 
-    // Reject an unsuccessful or unconverged registration.
+    const bool acceptable_at_iteration_limit = max_iteration_limit_rmse_ &&
+        std::sqrt(result.registration.fitness) <= *max_iteration_limit_rmse_;
     if (!result.registration.success ||
-        !result.registration.converged) {
+        (!result.registration.converged && !acceptable_at_iteration_limit)) {
         return result;
     }
 

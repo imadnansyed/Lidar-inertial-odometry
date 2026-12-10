@@ -1,11 +1,12 @@
 #include "../include/lio/io/kitti_sequence.hpp"
-
 #include "../include/lio/io/kitti_reader.hpp"
 #include "../include/lio/io/timestamp_reader.hpp"
 
-#include <iomanip>
-#include <sstream>
+#include <algorithm>
 #include <stdexcept>
+#include <string>
+#include <vector>
+#include <cstdint>
 
 namespace lio {
 
@@ -18,45 +19,84 @@ KittiSequence::KittiSequence(
 
 void KittiSequence::load()
 {
-    const auto velodyne_path = sequence_path_ / "velodyne";
     const auto timestamp_path = sequence_path_ / "times.txt";
 
-    if (!std::filesystem::exists(velodyne_path) ||
-        !std::filesystem::is_directory(velodyne_path)) {
+    if (!std::filesystem::is_directory(sequence_path_)) {
         throw std::runtime_error(
             "KITTI velodyne directory not found: " +
-            velodyne_path.string()
+            sequence_path_.string()
         );
     }
 
-    TimestampReader timestamp_reader;
-    KittiReader lidar_reader;
+    // 1. Discover all BIN scans.
+    std::vector<std::filesystem::path> scan_files;
 
-    const auto timestamps =
-        timestamp_reader.readTimestamps(timestamp_path);
+    const auto collect_scans = [&scan_files](const std::filesystem::path& directory) {
+        for (const auto& entry : std::filesystem::directory_iterator(directory)) {
+            if (entry.is_regular_file() && entry.path().extension() == ".bin") {
+                scan_files.push_back(entry.path());
+            }
+        }
+    };
+    collect_scans(sequence_path_);
+    const auto velodyne_path = sequence_path_ / "velodyne";
+    if (scan_files.empty() && std::filesystem::is_directory(velodyne_path)) {
+        collect_scans(velodyne_path);
+    }
 
-    scans_.clear();
-    scans_.reserve(timestamps.size());
+    // Sort scans by filename.
+    std::sort(scan_files.begin(), scan_files.end());
 
-    for (std::size_t i = 0; i < timestamps.size(); ++i) {
+    if (scan_files.empty()) {
+        throw std::runtime_error("No Velodyne scans found.");
+    }
 
-        std::ostringstream filename;
+    // 2. Load timestamps if available.
+    std::vector<int64_t> timestamps;
+    if (std::filesystem::exists(timestamp_path)) {
+        TimestampReader timestamp_reader;
+        timestamps = timestamp_reader.readTimestamps(timestamp_path);
 
-        filename << std::setw(6)
-                 << std::setfill('0')
-                 << i << ".bin";
-
-        const auto scan_path = velodyne_path / filename.str();
-
-        if (!std::filesystem::exists(scan_path)) {
+        if (timestamps.size() != scan_files.size()) {
             throw std::runtime_error(
-                "Missing KITTI scan: " + scan_path.string()
+                timestamp_path.string() + ": found " +
+                std::to_string(timestamps.size()) + " timestamps for " +
+                std::to_string(scan_files.size()) + " Velodyne scans"
             );
         }
 
+        for (std::size_t i = 1; i < timestamps.size(); ++i) {
+            if (timestamps[i] <= timestamps[i - 1]) {
+                throw std::runtime_error(
+                    timestamp_path.string() +
+                    ": timestamps must be strictly increasing at scan " +
+                    scan_files[i].filename().string()
+                );
+            }
+        }
+    }
+
+    // 3. Read scans.
+    KittiReader lidar_reader;
+
+    scans_.clear();
+    scans_.reserve(scan_files.size());
+
+    // KITTI scans are approximately 10 Hz.
+    constexpr int64_t scan_interval_ns = 100000000;
+
+    for (std::size_t i = 0; i < scan_files.size(); ++i) {
+
+        const auto& scan_path = scan_files[i];
+
+        const int64_t timestamp_ns =
+            timestamps.empty()
+                ? static_cast<int64_t>(i) * scan_interval_ns
+                : timestamps[i];
+
         LidarScan scan = lidar_reader.readVelodyneScan(
             scan_path,
-            timestamps[i]
+            timestamp_ns
         );
 
         scans_.push_back(std::move(scan));

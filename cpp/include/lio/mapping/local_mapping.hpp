@@ -3,11 +3,15 @@
 #include "local_map.hpp"
 #include "../include/lio/registration/scan_to_map_registration.hpp"
 
+#include <optional>
+
 namespace lio {
 
 struct LocalMappingConfig {
     LocalMapConfig map;
     ScanToMapConfig registration;
+    // Maximum inlier RMSE in metres for accepting an iteration-limited fit.
+    std::optional<double> max_iteration_limit_rmse;
 };
 
 struct LocalMappingResult {
@@ -39,6 +43,7 @@ private:
     // Declaration order matters: registration_ references map_.
     LocalMap map_;
     ScanToMapRegistration registration_;
+    std::optional<double> max_iteration_limit_rmse_;
 };
 
 }

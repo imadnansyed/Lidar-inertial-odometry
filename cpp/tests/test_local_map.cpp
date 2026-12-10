@@ -104,6 +104,12 @@ int main()
         neighbors[0].squared_distance < 1e-8
     );
 
+    const Eigen::Vector3d query(0.375, 0, 0);
+    const auto within_radius = map.nearestKSearch(query, 1, 0.5);
+    assert(within_radius.size() == 1);
+    assert(std::abs(within_radius[0].squared_distance - 0.140625) < 1e-8);
+    assert(map.nearestKSearch(query, 1, 0.3).empty());
+
     // --------------------------------
     // Test: Local map pruning
     // --------------------------------

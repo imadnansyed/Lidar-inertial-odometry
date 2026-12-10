@@ -6,6 +6,8 @@
 #include <cmath>
 #include <stdexcept>
 #include <vector>
+#include <iostream>
+#include <iomanip>
 
 namespace lio {
 
@@ -92,7 +94,7 @@ ScanToMapResult ScanToMapRegistration::align(
                 continue;
             }
 
-            source_points.push_back(point.xyz);
+            source_points.push_back(point_map);
             target_points.push_back(neighbors[0].point);
             
         }
@@ -101,7 +103,8 @@ ScanToMapResult ScanToMapRegistration::align(
         result.num_correspondences = source_points.size();
 
         if (source_points.size() < config_.min_correspondences) {
-            break;
+            result.success = false;
+            return result;
         }
 
         // 2. Calculate source and target centroids.
@@ -122,7 +125,7 @@ ScanToMapResult ScanToMapRegistration::align(
         source_mean /= count;
         target_mean /= count;
 
-        // 3. Build covariance matrix.
+       // 3. Build covariance matrix.
         Eigen::Matrix3d H = Eigen::Matrix3d::Zero();
 
         for (std::size_t i = 0; i < source_points.size(); ++i) {
@@ -135,70 +138,88 @@ ScanToMapResult ScanToMapRegistration::align(
             H += p * q.transpose();
         }
 
-        // 4. Solve rigid transformation using SVD.
+        // 4. Perform SVD.
         Eigen::JacobiSVD<Eigen::Matrix3d> svd(
             H,
             Eigen::ComputeFullU | Eigen::ComputeFullV
         );
 
-        // Reject degenerate correspondences (e.g. points on a line).
         if (svd.singularValues()(1) < 1e-12) {
-            break;
+            result.success = false;
+            return result;
         }
 
         const Eigen::Matrix3d U = svd.matrixU();
         const Eigen::Matrix3d V = svd.matrixV();
 
-        Eigen::Matrix3d correction =
-            Eigen::Matrix3d::Identity();
+        // 5. Correct reflection.
+        Eigen::Matrix3d correction = Eigen::Matrix3d::Identity();
 
         if ((V * U.transpose()).determinant() < 0.0) {
             correction(2, 2) = -1.0;
         }
 
-        const Eigen::Matrix3d new_R =
+        // 4. Calculate incremental transformation.
+        const Eigen::Matrix3d delta_R =
             V * correction * U.transpose();
 
-        const Eigen::Vector3d new_t =
-            target_mean - new_R * source_mean;
+        const Eigen::Vector3d delta_t =
+            target_mean - delta_R * source_mean;
 
-        // 5. Measure pose change.
-        const Eigen::Matrix3d delta_R =
+        // 5. Compose incremental correction with current pose.
+        const Eigen::Matrix3d new_R =
+            delta_R * result.R;
+
+        const Eigen::Vector3d new_t =
+            delta_R * result.t + delta_t;
+        // 6. Measure pose change.
+        const Eigen::Matrix3d rotation_delta =
             new_R * result.R.transpose();
 
         const double cos_angle = std::clamp(
-            (delta_R.trace() - 1.0) * 0.5,
+            (rotation_delta.trace() - 1.0) * 0.5,
             -1.0,
             1.0
         );
 
-        const double rotation_change =
-            std::acos(cos_angle);
+        const double rotation_change = std::acos(cos_angle);
 
         const double translation_change =
             (new_t - result.t).norm();
 
-        // 6. Calculate mean squared alignment error.
+        // 7. Calculate fitness in the map frame.
         double squared_error = 0.0;
 
         for (std::size_t i = 0; i < source_points.size(); ++i) {
             const Eigen::Vector3d estimated =
-                new_R * source_points[i] + new_t;
+                delta_R * source_points[i] + delta_t;
 
             squared_error +=
                 (estimated - target_points[i]).squaredNorm();
         }
 
-        result.fitness = squared_error / count;
+        result.fitness =
+            squared_error / static_cast<double>(source_points.size());
 
+        if (!new_R.allFinite() || !new_t.allFinite() || !std::isfinite(result.fitness)) {
+            result.success = false;
+            return result;
+        }
+
+        // 8. Update pose.
         result.R = new_R;
         result.t = new_t;
         result.success = true;
-
-        // 7. Check convergence.
+        std::cout << std::fixed << std::setprecision(6)
+          << "Iteration: " << iteration + 1
+          << " | Correspondences: " << result.num_correspondences
+          << " | Translation change: " << translation_change
+          << " | Rotation change: " << rotation_change
+          << " | Fitness: " << result.fitness
+          << std::endl;
+        // 9. Check convergence.
         if (translation_change < config_.translation_epsilon &&
             rotation_change < config_.rotation_epsilon) {
-
             result.converged = true;
             break;
         }

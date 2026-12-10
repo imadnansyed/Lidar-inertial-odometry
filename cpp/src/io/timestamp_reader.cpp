@@ -1,21 +1,77 @@
 #include "../include/lio/io/timestamp_reader.hpp"
 
+#include <charconv>
+#include <cmath>
+#include <ctime>
 #include <fstream>
+#include <iomanip>
+#include <limits>
+#include <locale>
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <ctime>
+#include <string_view>
 
 #ifdef _WIN32
 #include <cstdlib>
 #endif
 
 namespace lio {
+namespace {
+
+constexpr int64_t nanoseconds_per_second = 1'000'000'000;
+
+int64_t parseDigits(std::string_view digits)
+{
+    int64_t value = 0;
+    const auto* end = digits.data() + digits.size();
+    const auto result = std::from_chars(digits.data(), end, value);
+    if (result.ec != std::errc{} || result.ptr != end || digits.front() == '-') {
+        throw std::runtime_error("Invalid timestamp digits");
+    }
+    return value;
+}
+
+int64_t parseElapsedSeconds(const std::string& timestamp)
+{
+    std::istringstream stream(timestamp);
+    stream.imbue(std::locale::classic());
+    long double seconds = 0;
+    stream >> seconds;
+    if (stream.fail() || stream.peek() != std::char_traits<char>::eof() ||
+        !std::isfinite(seconds) || seconds < 0) {
+        throw std::runtime_error("Invalid elapsed timestamp: " + timestamp);
+    }
+
+    const auto nanoseconds = std::round(seconds * nanoseconds_per_second);
+    if (nanoseconds >= std::ldexp(1.0L, std::numeric_limits<int64_t>::digits)) {
+        throw std::runtime_error("Timestamp is outside the nanosecond range");
+    }
+    return static_cast<int64_t>(nanoseconds);
+}
+
+int64_t toNanoseconds(int64_t seconds, int64_t fraction)
+{
+    constexpr auto max = std::numeric_limits<int64_t>::max();
+    constexpr auto min = std::numeric_limits<int64_t>::min();
+    if (seconds > (max - fraction) / nanoseconds_per_second ||
+        seconds < min / nanoseconds_per_second) {
+        throw std::runtime_error("Timestamp is outside the nanosecond range");
+    }
+    return seconds * nanoseconds_per_second + fraction;
+}
+
+} // namespace
 
 int64_t TimestampReader::parseTimestamp(
     const std::string& timestamp
 ) const
 {
+    // KITTI odometry times.txt stores elapsed seconds.
+    if (timestamp.size() < 10 || timestamp[4] != '-' || timestamp[7] != '-') {
+        return parseElapsedSeconds(timestamp);
+    }
+
     std::tm time_info = {};
     std::string fractional_seconds;
 
@@ -35,7 +91,8 @@ int64_t TimestampReader::parseTimestamp(
     stream >> fractional_seconds;
 
     if (fractional_seconds.size() != 10 ||
-        fractional_seconds[0] != '.') {
+        fractional_seconds[0] != '.' ||
+        stream.peek() != std::char_traits<char>::eof()) {
         throw std::runtime_error(
             "Invalid timestamp fractional part: " + timestamp
         );
@@ -55,11 +112,10 @@ int64_t TimestampReader::parseTimestamp(
         );
     }
 
-    const int64_t nanoseconds =
-        std::stoll(fractional_seconds.substr(1));
-
-    return static_cast<int64_t>(seconds) * 1000000000LL // Tns = Ts * 10^9 + fractional part
-           + nanoseconds;
+    return toNanoseconds(
+        static_cast<int64_t>(seconds),
+        parseDigits(std::string_view(fractional_seconds).substr(1))
+    );
 }
 
 std::vector<int64_t> TimestampReader::readTimestamps(
@@ -77,18 +133,29 @@ std::vector<int64_t> TimestampReader::readTimestamps(
     std::vector<int64_t> timestamps;
     std::string line;
 
+    std::size_t line_number = 0;
     while (std::getline(file, line)) {
-
-        if (line.empty()) {
+        ++line_number;
+        const auto first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos) {
             continue;
         }
 
-        timestamps.push_back(parseTimestamp(line));
+        const auto last = line.find_last_not_of(" \t\r");
+        const auto timestamp = line.substr(first, last - first + 1);
+        try {
+            timestamps.push_back(parseTimestamp(timestamp));
+        } catch (const std::runtime_error& error) {
+            throw std::runtime_error(
+                file_path.string() + ":" + std::to_string(line_number) +
+                ": " + error.what()
+            );
+        }
     }
 
     if (timestamps.empty()) {
         throw std::runtime_error(
-            "Timestamp file contains no timestamps"
+            "Timestamp file contains no timestamps: " + file_path.string()
         );
     }
 
