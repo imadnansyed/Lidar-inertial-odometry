@@ -18,29 +18,15 @@ int main()
 
     const Eigen::Vector3d true_t(0.08, -0.06, 0.04);
 
-    // Generate a synthetic environment.
+    // Use three separated planes to constrain the point-to-plane pose.
     for (int i = 0; i < 5; ++i) {
         for (int j = 0; j < 5; ++j) {
-            for (int k = 0; k < 3; ++k) {
-
-                const Eigen::Vector3d world_point(
-                    i * 1.5 + 0.11 * j * k,
-                    j * 1.3 + 0.07 * i * k,
-                    k * 1.2 + 0.05 * i * j
-                );
-
-                // First scan is already in the map frame.
-                first_scan.push_back({
-                    true_R * world_point + true_t,
-                    1.0f
-                });
-
-                // Second scan observes the same environment
-                // from a different pose.
-                second_scan.push_back({
-                    world_point,
-                    1.0f
-                });
+            const double a = 2.0 + i * 0.15;
+            const double b = 2.0 + j * 0.15;
+            const Eigen::Vector3d points[] = {{0, a, b}, {a, 0, b}, {a, b, 0}};
+            for (const auto& point : points) {
+                first_scan.push_back({true_R * point + true_t, 1.0f});
+                second_scan.push_back({point, 1.0f});
             }
         }
     }
@@ -54,6 +40,7 @@ int main()
     config.registration.max_iterations = 30;
     config.registration.min_correspondences = 10;
     config.registration.max_correspondence_distance = 0.6;
+    config.registration.source_voxel_size = 0.25;
     config.registration.translation_epsilon = 1e-8;
     config.registration.rotation_epsilon = 1e-8;
 
@@ -85,6 +72,8 @@ int main()
     assert(second_result.registration.success);
     assert(second_result.registration.converged);
     assert(second_result.scan_inserted);
+    assert(second_result.registration.optimization_points < second_scan.size());
+    assert(second_result.registration.num_correspondences == second_scan.size());
 
     // 3. Check estimated pose.
     assert(

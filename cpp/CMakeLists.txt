@@ -124,7 +124,6 @@ add_library(lio_core
     src/registration/point_to_point_icp.cpp
     src/registration/point_to_plane_icp.cpp
     src/registration/correspondence_filter.cpp
-    src/registration/icp_convergence.cpp
     src/registration/registration_evaluator.cpp
 
     src/odometry/imu_propagation.cpp
@@ -204,7 +203,6 @@ lio_add_test(test_correspondence tests/test_correspondence.cpp)
 lio_add_test(test_point_to_point_icp tests/test_point_to_point_icp.cpp)
 lio_add_test(test_point_to_plane_icp tests/test_point_to_plane_icp.cpp)
 lio_add_test(test_correspondence_filter tests/test_correspondence_filter.cpp)
-lio_add_test(test_icp_convergence tests/test_icp_convergence.cpp)
 lio_add_test(test_registration_evaluator tests/test_registration_evaluator.cpp)
 lio_add_test(test_kitti_registration tests/test_kitti_registration.cpp)
 

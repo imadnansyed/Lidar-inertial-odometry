@@ -20,21 +20,15 @@ int main()
 
     const Eigen::Vector3d true_t(0.08, -0.06, 0.04);
 
-    for (int i = 0; i < 5; ++i) {
-        for (int j = 0; j < 5; ++j) {
-            for (int k = 0; k < 3; ++k) {
-
-                const Eigen::Vector3d p(
-                    i * 1.5 + 0.11 * j * k,
-                    j * 1.3 + 0.07 * i * k,
-                    k * 1.2 + 0.05 * i * j
-                );
-
-                const Eigen::Vector3d q =
-                    true_R * p + true_t;
-
-                source_scan.push_back({p, 1.0f});
-                target_map.push_back({q, 1.0f});
+    // Separate the plane patches so every fitted neighborhood has a known normal.
+    for (int i = 0; i < 20; ++i) {
+        for (int j = 0; j < 20; ++j) {
+            const double a = 2.0 + i * 0.15;
+            const double b = 2.0 + j * 0.15;
+            const Eigen::Vector3d points[] = {{0, a, b}, {a, 0, b}, {a, b, 0}};
+            for (const auto& point : points) {
+                source_scan.push_back({point, 1.0f});
+                target_map.push_back({true_R * point + true_t, 1.0f});
             }
         }
     }
@@ -42,7 +36,7 @@ int main()
     // 2. Initialize local map with target points.
     lio::LocalMapConfig map_config;
     map_config.max_radius = 100.0;
-    map_config.max_points = 1000;
+    map_config.max_points = target_map.size();
 
     lio::LocalMap map(map_config);
 

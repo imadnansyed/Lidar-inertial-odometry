@@ -114,6 +114,7 @@ void LocalMap::insertScan(
 
     IKDTree::PointVector new_points;
     new_points.reserve(scan.size());
+    const double radius_squared = config_.max_radius * config_.max_radius;
 
     for (const auto& point : scan) {
         if (!point.xyz.allFinite()) {
@@ -122,6 +123,10 @@ void LocalMap::insertScan(
 
         const Eigen::Vector3d map_point =
             R * point.xyz + t;
+
+        if ((map_point - center_).squaredNorm() > radius_squared) {
+            continue;
+        }
 
         points_.push_back({
             map_point,
@@ -273,6 +278,16 @@ std::vector<MapNeighbor> LocalMap::nearestKSearch(
 
     return neighbors;
 }
+
+bool LocalMap::mayHaveNeighbor(const Eigen::Vector3d& query, double radius) const
+{
+    // The tree stores coordinates as floats, so allow for their rounding.
+    const double margin = 4.0 * std::numeric_limits<float>::epsilon() *
+        (center_.cwiseAbs().maxCoeff() + config_.max_radius + radius);
+    const double reach = config_.max_radius + radius + margin;
+    return (query - center_).squaredNorm() <= reach * reach;
+}
+
 const PointCloud& LocalMap::points() const
 {
     return points_;

@@ -48,6 +48,9 @@ public:
         double max_distance
     ) const;
 
+    // Test whether a search sphere can overlap the bounded local map.
+    bool mayHaveNeighbor(const Eigen::Vector3d& query, double radius) const;
+
     const PointCloud& points() const;
     std::size_t size() const;
     bool empty() const;

@@ -1,12 +1,64 @@
 #include "../include/lio/registration/scan_to_map_registration.hpp"
-
 #include "../include/lio/registration/point_to_plane_icp.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace lio {
+
+void validateScanToMapConfig(
+    const ScanToMapConfig& config
+)
+{
+    const auto positive = [](double value) {
+        return std::isfinite(value) && value > 0.0;
+    };
+
+    if (config.max_iterations == 0) {
+        throw std::invalid_argument(
+            "Maximum iterations must be positive"
+        );
+    }
+
+    if (config.min_correspondences < 6) {
+        throw std::invalid_argument(
+            "Point-to-plane ICP requires at least 6 correspondences"
+        );
+    }
+
+    if (!positive(config.max_correspondence_distance) ||
+        !std::isfinite(config.source_voxel_size) || config.source_voxel_size < 0.0 ||
+        !positive(config.translation_epsilon) ||
+        !positive(config.rotation_epsilon)) {
+        throw std::invalid_argument(
+            "Invalid registration thresholds"
+        );
+    }
+
+    if (config.normal_neighbors < 5 ||
+        !positive(config.plane_search_radius) ||
+        !positive(config.plane_max_deviation) ||
+        !positive(config.plane_max_eigen_ratio) ||
+        config.plane_max_eigen_ratio >= 1.0) {
+        throw std::invalid_argument(
+            "Invalid plane estimation settings"
+        );
+    }
+
+    if (config.plane_search_radius <
+        config.max_correspondence_distance) {
+        throw std::invalid_argument(
+            "Plane search radius is too small"
+        );
+    }
+
+    if (!positive(config.cache_refresh_distance) ||
+        config.cache_refresh_interval == 0) {
+        throw std::invalid_argument(
+            "Invalid correspondence cache settings"
+        );
+    }
+}
 
 ScanToMapRegistration::ScanToMapRegistration(
     const LocalMap& map,
@@ -20,25 +72,7 @@ ScanToMapRegistration::ScanToMapRegistration(
 
 void ScanToMapRegistration::validateConfig() const
 {
-    if (config_.max_iterations == 0) {
-        throw std::invalid_argument(
-            "Maximum iterations must be greater than zero"
-        );
-    }
-
-    if (config_.min_correspondences < 3) {
-        throw std::invalid_argument(
-            "At least three correspondences are required"
-        );
-    }
-
-    if (config_.max_correspondence_distance <= 0.0 ||
-        config_.translation_epsilon <= 0.0 ||
-        config_.rotation_epsilon <= 0.0) {
-        throw std::invalid_argument(
-            "Registration thresholds must be positive"
-        );
-    }
+    validateScanToMapConfig(config_);
 }
 
 ScanToMapResult ScanToMapRegistration::align(
@@ -47,79 +81,15 @@ ScanToMapResult ScanToMapRegistration::align(
     const Eigen::Vector3d& initial_t
 ) const
 {
-    ScanToMapResult result;
+    PointToPlaneICP icp;
 
-    result.R = initial_R;
-    result.t = initial_t;
-
-    if (!initial_R.allFinite() || !initial_t.allFinite()) {
-        throw std::invalid_argument(
-            "Invalid initial pose"
-        );
-    }
-
-    if (map_.size() < 3) {
-        return result;
-    }
-
-    // The solver starts at identity. Place the source at the supplied pose first.
-    PointCloud predicted_scan;
-    predicted_scan.reserve(scan.size());
-    for (const auto& point : scan) {
-        const Eigen::Vector3d xyz = initial_R * point.xyz + initial_t;
-        if (xyz.allFinite()) {
-            predicted_scan.push_back({xyz, point.intensity});
-        }
-    }
-    if (predicted_scan.size() < std::max<std::size_t>(6, config_.min_correspondences)) {
-        return result;
-    }
-
-    PointToPlaneResult fit;
-    try {
-        fit = PointToPlaneICP{}.align(
-            predicted_scan, map_.points(),
-            config_.max_correspondence_distance, config_.max_iterations,
-            std::min(config_.translation_epsilon, config_.rotation_epsilon)
-        );
-    } catch (const std::runtime_error&) {
-        return result;
-    }
-
-    result.iterations = fit.iterations;
-    result.num_correspondences = fit.num_correspondences;
-    if (fit.num_correspondences < config_.min_correspondences ||
-        !fit.R.allFinite() || !fit.t.allFinite() || !std::isfinite(fit.rmse)) {
-        return result;
-    }
-
-    result.R = fit.R * initial_R;
-    result.t = fit.R * initial_t + fit.t;
-    if (!result.R.allFinite() || !result.t.allFinite()) {
-        return result;
-    }
-
-    // LocalMapping uses the Euclidean inlier RMSE for its insertion decision.
-    double squared_error = 0.0;
-    result.num_correspondences = 0;
-    for (const auto& point : predicted_scan) {
-        const Eigen::Vector3d aligned = fit.R * point.xyz + fit.t;
-        const auto neighbors = map_.nearestKSearch(
-            aligned, 1, config_.max_correspondence_distance
-        );
-        if (!neighbors.empty()) {
-            squared_error += (aligned - neighbors.front().point).squaredNorm();
-            ++result.num_correspondences;
-        }
-    }
-    if (result.num_correspondences < config_.min_correspondences) {
-        return result;
-    }
-
-    result.fitness = squared_error / static_cast<double>(result.num_correspondences);
-    result.success = std::isfinite(result.fitness);
-    result.converged = result.success && fit.converged;
-    return result;
+    return icp.align(
+        scan,
+        map_,
+        config_,
+        initial_R,
+        initial_t
+    );
 }
 
 } // namespace lio

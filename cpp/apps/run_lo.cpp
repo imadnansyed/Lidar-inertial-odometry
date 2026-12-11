@@ -5,7 +5,8 @@
 #include "../include/lio/odometry/trajectory.hpp"
 #include "../include/lio/mapping/local_mapping.hpp"
 #include "../include/lio/odometry/trajectory_io.hpp"
-
+#include <chrono>
+#include <iomanip>
 #include <iostream>
 #include <filesystem>
 #include <cstdlib>
@@ -23,10 +24,30 @@ int main()
 
     // init local map with config
     lio::LocalMappingConfig mapping_config;
-    mapping_config.registration.max_iterations = 60;
+
+    // Existing settings.
+    mapping_config.registration.max_iterations = 30;
     mapping_config.registration.min_correspondences = 1000;
-    mapping_config.registration.translation_epsilon = 1e-3; // metres
-    mapping_config.max_iteration_limit_rmse = 0.30; // metres
+
+    mapping_config.registration.max_correspondence_distance = 0.5;
+    mapping_config.registration.source_voxel_size = 0.4;
+
+    mapping_config.registration.translation_epsilon = 1e-3;
+    mapping_config.registration.rotation_epsilon = 1e-4;
+
+    mapping_config.max_iteration_limit_rmse = 0.30;
+
+    // New plane estimation settings.
+    mapping_config.registration.normal_neighbors = 8;
+
+    mapping_config.registration.plane_search_radius = 1.0;
+    mapping_config.registration.plane_max_deviation = 0.10;
+    mapping_config.registration.plane_max_eigen_ratio = 0.15;
+
+    // New correspondence cache settings.
+    mapping_config.registration.cache_refresh_distance = 0.05;
+    mapping_config.registration.cache_refresh_interval = 8;
+
     lio::LocalMapping local_map(mapping_config);
 
     // 2. Load KITTI sequence
@@ -68,9 +89,26 @@ int main()
 
         // Use the last scan-to-scan motion as the ICP initial guess.
         const lio::SE3 predicted_pose = pose * relative_motion;
+        const auto registration_start = std::chrono::steady_clock::now();
         const auto result = local_map.processScan(
             current_scan.points, predicted_pose.rotation(), predicted_pose.translation()
         );
+        const double elapsed_ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - registration_start
+        ).count();
+
+        std::cout << std::fixed << std::setprecision(3)
+                  << "\nScan: " << i
+                  << "\nSource points: " << current_scan.points.size()
+                  << "\nOptimization points: " << result.registration.optimization_points
+                  << "\nMap points: " << local_map.map().size()
+                  << "\nIterations: " << result.registration.iterations
+                  << "\nNeighbor queries: " << result.registration.neighbor_queries
+                  << "\nNearest correspondences: " << result.registration.num_correspondences
+                  << "\nPlane correspondences: " << result.registration.num_plane_correspondences
+                  << "\nEuclidean RMSE: " << std::sqrt(result.registration.fitness) << " m"
+                  << "\nPlane RMSE: " << result.registration.plane_rmse << " m"
+                  << "\nRegistration + mapping: " << elapsed_ms << " ms\n";
 
         if (!result.scan_inserted)
         {
