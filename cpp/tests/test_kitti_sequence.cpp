@@ -94,6 +94,12 @@ int main()
     assert(sequence.getScan(0).timestamp_ns == 0);
     assert(sequence.getScan(1).timestamp_ns == 100'000'000);
 
+    KittiSequence faster_sequence(root, 20.0);
+    faster_sequence.load();
+    if (faster_sequence.getScan(1).timestamp_ns != 50'000'000) {
+        throw std::runtime_error("Fallback scan timestamps must use the configured frequency");
+    }
+
     std::filesystem::remove_all(root);
 
     std::cout << "All KITTI sequence tests passed!\n";

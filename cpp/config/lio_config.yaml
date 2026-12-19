@@ -1,0 +1,90 @@
+
+# =====================================
+# Stage 1 - Sensor Configuration
+# =====================================
+
+imu:
+  frequency: 200.0
+  bandwidth: 80.0
+  frame: "FRD"
+  gravity_magnitude: 9.81
+
+lidar:
+  frequency: 10.0
+
+  # Preprocessing
+  min_range: 1.0          # meters
+  max_range: 100.0        # meters
+  voxel_size: 0.2         # meters
+
+
+# =====================================
+# Stage 2 - IMU Validation
+# =====================================
+
+imu_validation:
+  max_accel: 156.96       # m/s²
+  max_gyro: 34.9066       # rad/s
+  max_gap_factor: 3.0
+
+
+# =====================================
+# Stage 3 - IMU Noise Model
+# =====================================
+
+imu_noise:
+  gyro_noise_density: 0.0002
+  accel_noise_density: 0.002
+
+  gyro_bias_random_walk: 0.00001
+  accel_bias_random_walk: 0.0001
+
+
+# =====================================
+# Stage 4 - World Configuration
+# =====================================
+
+world:
+  gravity: [0.0, 0.0, 9.81]
+
+
+# =====================================
+# Stage 5 - LiDAR to IMU Extrinsic Calibration
+# =====================================
+
+extrinsics:
+  rotation:
+    - [1.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0]
+    - [0.0, 0.0, 1.0]
+
+  translation: [0.10, 0.0, 0.0]  # meters
+  time_offset: 0.0               # seconds
+
+
+# =====================================
+# Stage 6 - ICP Registration
+# =====================================
+
+registration:
+  max_iterations: 30
+  max_correspondence_distance: 0.5
+  min_correspondences: 1000
+  source_voxel_size: 0.4
+  translation_epsilon: 0.001
+  rotation_epsilon: 0.0001
+  normal_neighbors: 8
+  plane_search_radius: 1.0
+  plane_max_deviation: 0.10
+  plane_max_eigen_ratio: 0.15
+  cache_refresh_distance: 0.05
+  cache_refresh_interval: 8
+  max_iteration_limit_rmse: 0.30
+
+# =====================================
+# Stage 7 - Local Mapping
+# =====================================
+
+mapping:
+  local_map_radius: 20.0         # meters
+  max_points: 200000

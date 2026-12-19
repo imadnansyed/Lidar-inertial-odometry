@@ -63,4 +63,20 @@ struct PoseRecord {
         Eigen::Vector3d::Zero();
 };
 
+// 7. IMU Statistics
+struct ImuStatistics
+{
+    Eigen::Vector3d mean_accel =
+        Eigen::Vector3d::Zero();
+
+    Eigen::Vector3d mean_gyro =
+        Eigen::Vector3d::Zero();
+
+    Eigen::Vector3d std_accel =
+        Eigen::Vector3d::Zero();
+
+    Eigen::Vector3d std_gyro =
+        Eigen::Vector3d::Zero();
+};
+
 }

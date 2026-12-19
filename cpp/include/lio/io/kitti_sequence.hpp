@@ -11,7 +11,8 @@ namespace lio {
 class KittiSequence {
 public:
     explicit KittiSequence(
-        const std::filesystem::path& sequence_path
+        const std::filesystem::path& sequence_path,
+        double frequency = 10.0
     );
 
     void load();
@@ -24,6 +25,7 @@ public:
 
 private:
     std::filesystem::path sequence_path_;
+    double frequency_;
     std::vector<LidarScan> scans_;
 };
 

@@ -27,6 +27,7 @@ set(THIRD_PARTY_DIR "${PROJECT_SOURCE_DIR}/third_party")
 set(EIGEN_INCLUDE_DIR "${THIRD_PARTY_DIR}/eigen")
 set(NANOFLANN_INCLUDE_DIR "${THIRD_PARTY_DIR}/nanoflann/include")
 set(IKDTREE_INCLUDE_DIR "${THIRD_PARTY_DIR}/ikd-Tree/ikd-Tree")
+set(YAML_CPP_DIR "${THIRD_PARTY_DIR}/yaml-cpp")
 
 if(NOT EXISTS "${EIGEN_INCLUDE_DIR}/Eigen/Dense")
     message(FATAL_ERROR "Eigen3 not found in ${EIGEN_INCLUDE_DIR}")
@@ -38,6 +39,10 @@ endif()
 
 if(NOT EXISTS "${IKDTREE_INCLUDE_DIR}/ikd_Tree.h")
     message(FATAL_ERROR "IKD-Tree not found in ${IKDTREE_INCLUDE_DIR}")
+endif()
+
+if(NOT EXISTS "${YAML_CPP_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "yaml-cpp not found in ${YAML_CPP_DIR}")
 endif()
 
 # ==================================================
@@ -84,6 +89,19 @@ target_link_libraries(ikdtree PUBLIC
 add_library(IKDTree::IKDTree ALIAS ikdtree)
 
 # ==================================================
+# 2.4 yaml-cpp
+# ==================================================
+
+set(YAML_CPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(YAML_CPP_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(YAML_CPP_BUILD_CONTRIB OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(
+    "${YAML_CPP_DIR}"
+    "${CMAKE_BINARY_DIR}/third_party/yaml-cpp"
+)
+
+# ==================================================
 # 3. Compiler Settings
 # ==================================================
 
@@ -113,9 +131,11 @@ add_library(lio_core
     src/io/kitti_sequence.cpp
     src/io/ground_truth_reader.cpp
     src/io/imu_csv_reader.cpp
+    src/imu/imu_noise_model.cpp
 
     src/preprocessing/range_filter.cpp
     src/preprocessing/invalid_point_filter.cpp
+    src/preprocessing/imu_validation.cpp
     src/preprocessing/voxel_filter.cpp
     src/preprocessing/preprocessing_pipeline.cpp
 
@@ -146,20 +166,31 @@ target_link_libraries(lio_core PUBLIC
     Eigen3::Eigen
     NanoFLANN::NanoFLANN
     IKDTree::IKDTree
+    yaml-cpp::yaml-cpp
     lio_options
 )
 
 # ==================================================
-# 5. Main Executable
+# 5. Main Executables
 # ==================================================
 
 add_executable(lo_app
     apps/run_lo.cpp
 )
+
 target_link_libraries(lo_app PRIVATE lio_core)
 
-add_executable(imu_replay apps/run_imu.cpp)
-target_link_libraries(imu_replay PRIVATE lio_core)
+add_executable(run_imu
+    apps/run_imu.cpp
+)
+
+target_link_libraries(run_imu PRIVATE lio_core)
+
+set(LIO_DEFAULT_CONFIG_PATH "${PROJECT_SOURCE_DIR}/config/lio_config.yaml")
+foreach(app lo_app run_imu)
+    target_compile_definitions(${app} PRIVATE
+        LIO_DEFAULT_CONFIG_PATH="${LIO_DEFAULT_CONFIG_PATH}")
+endforeach()
 
 # ==================================================
 # 6. Testing
@@ -184,8 +215,9 @@ lio_add_test(test_types tests/test_types.cpp)
 lio_add_test(test_se3 tests/test_se3.cpp)
 lio_add_test(test_math tests/test_math.cpp)
 lio_add_test(test_state tests/test_state.cpp)
-lio_add_test(test_imu tests/test_imu.cpp)
+lio_add_test(test_imu_csv_reader tests/test_imu_csv_reader.cpp)
 lio_add_test(test_config tests/test_config.cpp)
+target_compile_definitions(test_config PRIVATE LIO_DEFAULT_CONFIG_PATH="${LIO_DEFAULT_CONFIG_PATH}")
 
 lio_add_test(test_kittireader tests/test_kitti_reader.cpp)
 lio_add_test(test_timestamp_reader tests/test_timestamp_reader.cpp)
@@ -214,7 +246,6 @@ lio_add_test(test_trajectory_comparison tests/test_trajectory_evaluator_comparis
 lio_add_test(test_local_map tests/test_local_map.cpp)
 lio_add_test(test_scan_to_map_registration tests/test_scan_to_map_registration.cpp)
 lio_add_test(test_local_mapping tests/test_local_mapping.cpp)
-
 
 # ==================================================
 # 7. Build Information

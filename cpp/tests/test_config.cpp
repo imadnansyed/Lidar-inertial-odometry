@@ -60,6 +60,15 @@ int main()
 
     assert(exception_caught);
 
+    const auto yaml = LioConfig::load(LIO_DEFAULT_CONFIG_PATH);
+    if (yaml.imu.frequency != 200.0 || yaml.imu.frame != "FRD" ||
+        yaml.imu_validation.max_dt != 3.0 / yaml.imu.frequency ||
+        yaml.registration.min_correspondences != 1000 ||
+        yaml.registration.cache_refresh_interval != 8 ||
+        yaml.registration.max_iteration_limit_rmse != 0.30 ||
+        yaml.mapping.local_map_radius != 20.0 || yaml.mapping.max_points != 200000) {
+        throw std::runtime_error("Unexpected values in the shipped YAML configuration");
+    }
     std::cout << "All configuration tests passed!\n";
 
     return 0;

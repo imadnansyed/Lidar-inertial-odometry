@@ -10,51 +10,46 @@
 #include <iostream>
 #include <filesystem>
 #include <cstdlib>
+#include <exception>
 
 namespace fs = std::filesystem;
 
-int main()
+int main(int argc, char* argv[])
+try
 {
-    // 1. Create modules
-    lio::LioConfig config;
+    if (argc > 3) {
+        std::cerr << "Usage: lo_app [config.yaml] [sequence-directory]\n";
+        return EXIT_FAILURE;
+    }
 
+    const fs::path default_config(LIO_DEFAULT_CONFIG_PATH);
+    const auto config = lio::LioConfig::load(argc > 1 ? argv[1] : default_config.string());
     lio::PreprocessingPipeline preprocess(config);
-    
     lio::Trajectory trajectory;
 
-    // init local map with config
+    const auto& registration = config.registration;
     lio::LocalMappingConfig mapping_config;
-
-    // Existing settings.
-    mapping_config.registration.max_iterations = 30;
-    mapping_config.registration.min_correspondences = 1000;
-
-    mapping_config.registration.max_correspondence_distance = 0.5;
-    mapping_config.registration.source_voxel_size = 0.4;
-
-    mapping_config.registration.translation_epsilon = 1e-3;
-    mapping_config.registration.rotation_epsilon = 1e-4;
-
-    mapping_config.max_iteration_limit_rmse = 0.30;
-
-    // New plane estimation settings.
-    mapping_config.registration.normal_neighbors = 8;
-
-    mapping_config.registration.plane_search_radius = 1.0;
-    mapping_config.registration.plane_max_deviation = 0.10;
-    mapping_config.registration.plane_max_eigen_ratio = 0.15;
-
-    // New correspondence cache settings.
-    mapping_config.registration.cache_refresh_distance = 0.05;
-    mapping_config.registration.cache_refresh_interval = 8;
-
+    mapping_config.map.max_radius = config.mapping.local_map_radius;
+    mapping_config.map.max_points = config.mapping.max_points;
+    auto& scan_to_map = mapping_config.registration;
+    scan_to_map.max_iterations = static_cast<std::size_t>(registration.max_iterations);
+    scan_to_map.min_correspondences = static_cast<std::size_t>(registration.min_correspondences);
+    scan_to_map.max_correspondence_distance = registration.max_correspondence_distance;
+    scan_to_map.source_voxel_size = registration.source_voxel_size;
+    scan_to_map.translation_epsilon = registration.translation_epsilon;
+    scan_to_map.rotation_epsilon = registration.rotation_epsilon;
+    scan_to_map.normal_neighbors = static_cast<std::size_t>(registration.normal_neighbors);
+    scan_to_map.plane_search_radius = registration.plane_search_radius;
+    scan_to_map.plane_max_deviation = registration.plane_max_deviation;
+    scan_to_map.plane_max_eigen_ratio = registration.plane_max_eigen_ratio;
+    scan_to_map.cache_refresh_distance = registration.cache_refresh_distance;
+    scan_to_map.cache_refresh_interval = static_cast<std::size_t>(registration.cache_refresh_interval);
+    mapping_config.max_iteration_limit_rmse = registration.max_iteration_limit_rmse;
     lio::LocalMapping local_map(mapping_config);
 
-    // 2. Load KITTI sequence
-    fs::path sequence_path =
-        "E:\\Workspace\\PC\\AI Engineer\\cv\\projects\\VO and SLAM\\LIO Master 01\\Lidar-inertial-odometry\\\\data\\";
-
-    lio::KittiSequence kitti_sequence(sequence_path);
+    const fs::path sequence_path = argc > 2
+        ? fs::path(argv[2]) : default_config.parent_path().parent_path().parent_path() / "data";
+    lio::KittiSequence kitti_sequence(sequence_path, config.lidar.frequency);
     kitti_sequence.load();
 
     const auto& scans = kitti_sequence.scans();
@@ -147,4 +142,9 @@ int main()
 
     std::cout << "Trajectory saved!" << std::endl;
     return EXIT_SUCCESS;
+}
+catch (const std::exception& error)
+{
+    std::cerr << "LO failed: " << error.what() << '\n';
+    return EXIT_FAILURE;
 }

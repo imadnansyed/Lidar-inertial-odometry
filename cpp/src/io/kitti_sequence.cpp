@@ -3,6 +3,8 @@
 #include "../include/lio/io/timestamp_reader.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -11,10 +13,14 @@
 namespace lio {
 
 KittiSequence::KittiSequence(
-    const std::filesystem::path& sequence_path
+    const std::filesystem::path& sequence_path,
+    double frequency
 )
-    : sequence_path_(sequence_path)
+    : sequence_path_(sequence_path), frequency_(frequency)
 {
+    if (!std::isfinite(frequency_) || frequency_ <= 0.0 || frequency_ > 1e9) {
+        throw std::invalid_argument("Invalid LiDAR timestamp frequency");
+    }
 }
 
 void KittiSequence::load()
@@ -82,17 +88,20 @@ void KittiSequence::load()
     scans_.clear();
     scans_.reserve(scan_files.size());
 
-    // KITTI scans are approximately 10 Hz.
-    constexpr int64_t scan_interval_ns = 100000000;
-
     for (std::size_t i = 0; i < scan_files.size(); ++i) {
 
         const auto& scan_path = scan_files[i];
 
-        const int64_t timestamp_ns =
-            timestamps.empty()
-                ? static_cast<int64_t>(i) * scan_interval_ns
-                : timestamps[i];
+        int64_t timestamp_ns;
+        if (timestamps.empty()) {
+            const auto elapsed_ns = std::round(static_cast<long double>(i) * 1e9L / frequency_);
+            if (elapsed_ns >= std::ldexp(1.0L, std::numeric_limits<int64_t>::digits)) {
+                throw std::runtime_error("LiDAR timestamp exceeds the nanosecond range");
+            }
+            timestamp_ns = static_cast<int64_t>(elapsed_ns);
+        } else {
+            timestamp_ns = timestamps[i];
+        }
 
         LidarScan scan = lidar_reader.readVelodyneScan(
             scan_path,

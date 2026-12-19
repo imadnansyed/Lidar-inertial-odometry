@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
-#include <istream>
+#include <fstream>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -58,8 +58,13 @@ T number(std::string_view field)
 
 } // namespace
 
-std::vector<ImuSample> readPx4ImuCsv(std::istream& csv)
+std::vector<ImuSample> readPx4ImuCsv(std::istream& csv, std::string_view frame)
 {
+    if (frame != "FRD" && frame != "FLU") {
+        throw std::invalid_argument("IMU output frame must be FRD or FLU");
+    }
+    const double yz_sign = frame == "FLU" ? -1.0 : 1.0;
+
     std::string line;
     if (!std::getline(csv, line)) {
         throw std::runtime_error("Empty sensor_combined CSV");
@@ -72,7 +77,8 @@ std::vector<ImuSample> readPx4ImuCsv(std::istream& csv)
     const auto ax = column(header, "accelerometer_m_s2[0]");
     const auto ay = column(header, "accelerometer_m_s2[1]");
     const auto az = column(header, "accelerometer_m_s2[2]");
-    const auto accel_offset = column(header, "accelerometer_timestamp_relative");
+    const auto offset_column = std::find(header.begin(), header.end(), "accelerometer_timestamp_relative");
+    const auto accel_offset = static_cast<std::size_t>(offset_column - header.begin());
     const auto column_count = header.size();
 
     std::vector<ImuSample> gyro_samples;
@@ -97,13 +103,13 @@ std::vector<ImuSample> readPx4ImuCsv(std::istream& csv)
             ImuSample sample;
             sample.timestamp_ns = timestamp_us * ns_per_us;
             sample.angular_velocity = {number<double>(row[gx]),
-                                       -number<double>(row[gy]), -number<double>(row[gz])};
+                                       yz_sign * number<double>(row[gy]), yz_sign * number<double>(row[gz])};
             if (!gyro_samples.empty() && sample.timestamp_ns <= gyro_samples.back().timestamp_ns) {
                 throw std::runtime_error("Gyro timestamps must be strictly increasing");
             }
             gyro_samples.push_back(sample);
 
-            const auto offset_us = number<int32_t>(row[accel_offset]);
+            const auto offset_us = accel_offset < column_count ? number<int32_t>(row[accel_offset]) : 0;
             if (offset_us == invalid_relative_timestamp) {
                 continue;
             }
@@ -115,7 +121,7 @@ std::vector<ImuSample> readPx4ImuCsv(std::istream& csv)
                 throw std::runtime_error("Accelerometer timestamps must be ordered");
             }
             const Eigen::Vector3d force(number<double>(row[ax]),
-                                        -number<double>(row[ay]), -number<double>(row[az]));
+                                        yz_sign * number<double>(row[ay]), yz_sign * number<double>(row[az]));
             if (!accel_samples.empty() && accel_time == accel_samples.back().timestamp_us) {
                 accel_samples.back().specific_force = force;
             } else {
@@ -161,6 +167,15 @@ std::vector<ImuSample> readPx4ImuCsv(std::istream& csv)
         throw std::runtime_error("Gyro and accelerometer timestamps do not overlap");
     }
     return samples;
+}
+
+std::vector<ImuSample> IMUReader::readPx4ImuCsv(const std::string& path, std::string_view frame) const
+{
+    std::ifstream csv(path);
+    if (!csv) {
+        throw std::runtime_error("Cannot open IMU CSV: " + path);
+    }
+    return lio::readPx4ImuCsv(csv, frame);
 }
 
 } // namespace lio
