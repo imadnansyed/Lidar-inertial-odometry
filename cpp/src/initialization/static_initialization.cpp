@@ -1,4 +1,4 @@
-#include "lio/imu/imu_static_initialization.hpp"
+#include "lio/initialization/imu_static_initialization.hpp"
 
 namespace lio
 {
