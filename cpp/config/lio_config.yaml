@@ -1,6 +1,6 @@
 
 # =====================================
-# Stage 1 - Sensor Configuration
+# configSensor Configuration
 # =====================================
 
 imu:
@@ -19,7 +19,7 @@ lidar:
 
 
 # =====================================
-# Stage 2 - IMU Validation
+# configIMU Validation
 # =====================================
 
 imu_validation:
@@ -27,9 +27,31 @@ imu_validation:
   max_gyro: 34.9066       # rad/s
   max_gap_factor: 3.0
 
+# =====================================
+# Initialization
+# =====================================
+
+initialization:
+  duration: 5.0
+
+  max_accel_std: 0.1
+  max_gyro_std: 0.01
+
+  gravity_tolerance: 0.2
+  max_gyro_norm: 0.05
+
+
+
+initial_uncertainty:
+  orientation_std: 0.01
+  position_std: 0.10
+  velocity_std: 0.05
+  gyro_bias_std: 0.001
+  accel_bias_std: 0.01
+
 
 # =====================================
-# Stage 3 - IMU Noise Model
+# configIMU Noise Model
 # =====================================
 
 imu_noise:
@@ -41,7 +63,7 @@ imu_noise:
 
 
 # =====================================
-# Stage 4 - World Configuration
+# configWorld Configuration
 # =====================================
 
 world:
@@ -49,7 +71,7 @@ world:
 
 
 # =====================================
-# Stage 5 - LiDAR to IMU Extrinsic Calibration
+# configLiDAR to IMU Extrinsic Calibration
 # =====================================
 
 extrinsics:
@@ -63,7 +85,7 @@ extrinsics:
 
 
 # =====================================
-# Stage 6 - ICP Registration
+# configICP Registration
 # =====================================
 
 registration:
@@ -82,7 +104,7 @@ registration:
   max_iteration_limit_rmse: 0.30
 
 # =====================================
-# Stage 7 - Local Mapping
+# configLocal Mapping
 # =====================================
 
 mapping:

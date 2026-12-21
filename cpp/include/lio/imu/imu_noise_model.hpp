@@ -28,6 +28,8 @@ public:
 
     double accelBiasRandomWalkStd(double dt) const;
 
+    Eigen::Matrix3d Qc() const;
+
 private:
 
     ImuNoiseConfig config_;

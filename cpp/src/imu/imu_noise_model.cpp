@@ -106,4 +106,33 @@ double ImuNoiseModel::accelBiasRandomWalkStd(double dt) const
     return config_.accel_bias_random_walk * std::sqrt(dt);
 }
 
+using Matrix12d = Eigen::Matrix<double, 12, 12>;
+
+Matrix12d ImuNoiseModel::Qc() const
+{
+    Matrix12d Qc = Matrix12d::Zero();
+
+    const Eigen::Matrix3d I =
+        Eigen::Matrix3d::Identity();
+
+    // Gyroscope measurement noise
+    Qc.block<3, 3>(0, 0) =
+        std::pow(config_.gyro_noise_density, 2) * I;
+
+    // Accelerometer measurement noise
+    Qc.block<3, 3>(3, 3) =
+        std::pow(config_.accel_noise_density, 2) * I;
+
+    // Gyroscope bias random walk
+    Qc.block<3, 3>(6, 6) =
+        std::pow(config_.gyro_bias_random_walk, 2) * I;
+
+    // Accelerometer bias random walk
+    Qc.block<3, 3>(9, 9) =
+        std::pow(config_.accel_bias_random_walk, 2) * I;
+
+    return Qc;
 }
+
+
+} // namespace lio
