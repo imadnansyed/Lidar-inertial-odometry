@@ -10,6 +10,7 @@ using Eigen::Matrix3d;
 using Eigen::Vector3d;
 using NoiseMatrix = Eigen::Matrix<double, 12, 12>;
 
+// interval between two IMU samples, with bias-corrected measurements
 struct Interval {
     double dt;
     Vector3d omega;
