@@ -70,6 +70,26 @@ struct ImuValidationConfig
     double max_dt{0.015};
 };
 
+struct InitializationConfig
+{
+    double duration{5.0};
+    double max_accel_std{0.1};
+    double max_gyro_std{0.01};
+    double gravity_tolerance{0.2};
+    double max_gyro_norm{0.05};
+    bool known_aligned{false};
+    Eigen::Vector3d accel_bias_prior = Eigen::Vector3d::Zero();
+};
+
+struct InitialUncertainty
+{
+    double orientation_std{0.01};
+    double position_std{0.10};
+    double velocity_std{0.05};
+    double gyro_bias_std{0.001};
+    double accel_bias_std{0.01};
+};
+
 // LiDAR-IMU extrinsic calibration
 struct ExtrinsicConfig
 {
@@ -100,6 +120,8 @@ struct LioConfig
 
     ImuNoiseConfig imu_noise;
     ImuValidationConfig imu_validation;
+    InitializationConfig initialization;
+    InitialUncertainty initial_uncertainty;
 
     RegistrationConfig registration;
     MappingConfig mapping;

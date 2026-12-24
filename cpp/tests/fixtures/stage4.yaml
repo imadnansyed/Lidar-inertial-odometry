@@ -1,0 +1,5 @@
+# Hand calculation only. Six readings span five 5 ms intervals.
+imu: {frequency: 200, frame: FRD}
+world: {gravity: [0, 0, 9.81]}
+extrinsics: {translation: [0.10, 0, 0]}
+initialization: {duration: 0.025, known_aligned: true}

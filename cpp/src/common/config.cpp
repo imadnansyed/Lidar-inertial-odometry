@@ -258,7 +258,35 @@ LioConfig LioConfig::load(const std::string& filepath)
     }
 
     // ==================================================
-    // 9. Validate Configuration
+    // 9. Static IMU initialization
+    // ==================================================
+
+    if (const auto section = root["initialization"]) {
+        auto& init = config.initialization;
+        init.duration = read(section, "duration", init.duration);
+        init.max_accel_std = read(section, "max_accel_std", init.max_accel_std);
+        init.max_gyro_std = read(section, "max_gyro_std", init.max_gyro_std);
+        init.gravity_tolerance = read(section, "gravity_tolerance", init.gravity_tolerance);
+        init.max_gyro_norm = read(section, "max_gyro_norm", init.max_gyro_norm);
+        init.known_aligned = read(section, "known_aligned", init.known_aligned);
+        if (const auto bias = section["accel_bias_prior"]) {
+            if (!bias.IsSequence() || bias.size() != 3) {
+                throw std::invalid_argument("accel_bias_prior requires three components");
+            }
+            for (int i = 0; i < 3; ++i) init.accel_bias_prior(i) = bias[i].as<double>();
+        }
+    }
+    if (const auto section = root["initial_uncertainty"]) {
+        auto& u = config.initial_uncertainty;
+        u.orientation_std = read(section, "orientation_std", u.orientation_std);
+        u.position_std = read(section, "position_std", u.position_std);
+        u.velocity_std = read(section, "velocity_std", u.velocity_std);
+        u.gyro_bias_std = read(section, "gyro_bias_std", u.gyro_bias_std);
+        u.accel_bias_std = read(section, "accel_bias_std", u.accel_bias_std);
+    }
+
+    // ==================================================
+    // 10. Validate Configuration
     // ==================================================
 
     config.validate();
@@ -283,6 +311,19 @@ void LioConfig::validate() const
     if (!positive(imu_validation.max_accel) || !positive(imu_validation.max_gyro) ||
         !positive(imu_validation.max_dt)) {
         throw std::invalid_argument("Invalid IMU validation limits");
+    }
+    const auto& init = initialization;
+    if (!positive(init.duration) || !positive(init.max_accel_std) ||
+        !positive(init.max_gyro_std) || !positive(init.gravity_tolerance) ||
+        !positive(init.max_gyro_norm) || !init.accel_bias_prior.allFinite()) {
+        throw std::invalid_argument("Invalid IMU initialization settings");
+    }
+    const auto& u = initial_uncertainty;
+    for (double s : {u.orientation_std, u.position_std, u.velocity_std,
+                     u.gyro_bias_std, u.accel_bias_std}) {
+        if (!nonnegative(s) || !std::isfinite(s * s)) {
+            throw std::invalid_argument("Invalid initial state standard deviation");
+        }
     }
     if (!positive(imu_noise.gyro_noise_density) || !positive(imu_noise.accel_noise_density) ||
         !nonnegative(imu_noise.gyro_bias_random_walk) || !nonnegative(imu_noise.accel_bias_random_walk)) {

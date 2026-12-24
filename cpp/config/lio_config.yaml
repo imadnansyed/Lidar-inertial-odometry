@@ -32,7 +32,10 @@ imu_validation:
 # =====================================
 
 initialization:
-  duration: 5.0
+  duration: 5.0           # seconds of continuous stationary data
+  known_aligned: true     # level, axes aligned as in the Stage 4 example
+  # With unknown tilt set known_aligned to false and provide prior bias.
+  accel_bias_prior: [0.0, 0.0, 0.0]  # m/s² in the configured IMU frame
 
   max_accel_std: 0.1
   max_gyro_std: 0.01

@@ -132,6 +132,7 @@ add_library(lio_core
     src/io/ground_truth_reader.cpp
     src/io/imu_csv_reader.cpp
     src/imu/imu_noise_model.cpp
+    src/initialization/static_initialization.cpp
 
     src/preprocessing/range_filter.cpp
     src/preprocessing/invalid_point_filter.cpp
@@ -216,6 +217,12 @@ lio_add_test(test_se3 tests/test_se3.cpp)
 lio_add_test(test_math tests/test_math.cpp)
 lio_add_test(test_state tests/test_state.cpp)
 lio_add_test(test_imu_csv_reader tests/test_imu_csv_reader.cpp)
+lio_add_test(test_imu_propagation tests/test_imu_propagation.cpp)
+target_compile_definitions(test_imu_propagation PRIVATE LIO_FIXTURES_DIR="${PROJECT_SOURCE_DIR}/tests/fixtures")
+lio_add_test(test_static_initialization tests/test_static_initialization.cpp)
+target_compile_definitions(test_static_initialization PRIVATE
+    LIO_FIXTURES_DIR="${PROJECT_SOURCE_DIR}/tests/fixtures"
+    LIO_DEFAULT_CONFIG_PATH="${LIO_DEFAULT_CONFIG_PATH}")
 lio_add_test(test_config tests/test_config.cpp)
 target_compile_definitions(test_config PRIVATE LIO_DEFAULT_CONFIG_PATH="${LIO_DEFAULT_CONFIG_PATH}")
 

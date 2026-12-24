@@ -3,6 +3,8 @@
 #include "lio/common/types.hpp"
 #include "lio/common/config.hpp"
 
+#include <Eigen/Core>
+
 #include <vector>
 
 namespace lio
@@ -28,7 +30,7 @@ public:
 
     double accelBiasRandomWalkStd(double dt) const;
 
-    Eigen::Matrix3d Qc() const;
+    Eigen::Matrix<double, 12, 12> Qc() const;
 
 private:
 
